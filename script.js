@@ -18,7 +18,16 @@ const getCart=()=>{try{return JSON.parse(localStorage.getItem('raga_cart'))||[]}
 const setCart=c=>{try{localStorage.setItem('raga_cart',JSON.stringify(c))}catch(e){}badge()};
 const totals=()=>getCart().reduce((t,l)=>({sub:t.sub+l.price*l.qty,pay:t.pay+l.offer*l.qty,n:t.n+l.qty}),{sub:0,pay:0,n:0});
 const badge=()=>{$('#bd').textContent=totals().n};
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('s');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('s'),2200)}
+/* Toast: slides in at the top, success icon + message, "View Cart" shortcut, auto-hides after 3.5s. Same toast(message) call as before. */
+function toast(m){let t=$('#rt');
+ if(!t){t=document.createElement('div');t.id='rt';t.setAttribute('role','status');t.setAttribute('aria-live','polite');document.body.appendChild(t)}
+ const add=/^added/i.test(m),upd=/^cart updated/i.test(m),rm=/^removed/i.test(m),ok=add||upd||rm,
+  txt=add?'Added to Cart Successfully!':upd?'Cart Updated Successfully!':rm?'Removed from Cart':m,
+  link=(add||upd)&&!$('#cartFull')?'<a href="cart.html">View Cart</a>':'';
+ t.className=ok?'ok':'inf';
+ t.innerHTML='<span class="rt-i" aria-hidden="true">'+(ok?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg>')+'</span><span class="rt-b"><b></b>'+link+'</span><button type="button" class="rt-x" aria-label="Dismiss">&times;</button><i class="rt-p"></i>';
+ $('b',t).textContent=txt;$('.rt-x',t).onclick=()=>t.classList.remove('on');
+ t.classList.remove('on');void t.offsetWidth;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3500)}
 const qtyOf=id=>(getCart().find(x=>x.id==id)||{}).qty||0;
 /* Sets a product's cart quantity. 0 removes it from the cart. */
 function setQty(el,q){const d=info(el),was=qtyOf(d.id);let c=getCart();const l=c.find(x=>x.id==d.id);
@@ -126,3 +135,80 @@ document.addEventListener('click',e=>{const b=e.target.closest('.card .sw button
  $('.pr b',c).textContent=fmt(o);$('.pr s',c).textContent=fmt(p);$('.js-pct',c).textContent=pct(p,o)+'% OFF';$('.cn b',c).textContent=b.dataset.colour;
  $$('a[href]',c).forEach(a=>a.setAttribute('href',a.getAttribute('href').split('#')[0]+'#'+b.dataset.key));   // links open this colour on the product page
  hover(box);sync()});
+
+
+/* =====================================================================
+   UI ADD-ONS (added): SOLD OUT badge, new cart toast styling, YEAR-END SALE popup.
+   Everything below is self-contained; it does not change cart / checkout logic.
+   ===================================================================== */
+
+/* ---- Styles for the add-ons (injected, so no HTML / style.css edits are needed).
+   Tweak the 4 colours here to match your theme exactly. ---- */
+(function(){const st=document.createElement('style');st.id='raga-addons-css';st.textContent=`
+:root{--rg-a:#7b1e2e;--rg-b:#4a0f1b;--rg-gold:#c9a24a;--rg-cream:#fff8ec}
+/* SOLD OUT overlay (sits on top of the photo, does not affect layout) */
+.so{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.45);pointer-events:none}
+.so span{background:linear-gradient(135deg,var(--rg-a),var(--rg-b));color:var(--rg-cream);border:1.5px solid var(--rg-gold);padding:.55em 1.4em;border-radius:4px;font-weight:800;font-size:clamp(.85rem,2.4vw,1.15rem);letter-spacing:.2em;text-transform:uppercase;box-shadow:0 6px 18px rgba(0,0,0,.28);transform:rotate(-8deg);white-space:nowrap}
+[data-sold] .qty{display:none!important}
+.card[data-sold]{pointer-events:none;cursor:not-allowed;user-select:none}
+.card[data-sold] .im img,.card[data-sold] .ci{opacity:.6}
+.card[data-sold] .badge:not(.so){opacity:.6}
+[data-sold] [data-add][disabled],[data-sold] [data-buy][disabled]{opacity:.55;cursor:not-allowed}
+/* Cart toast */
+#rt{position:fixed;top:84px;right:16px;z-index:10000;display:flex;align-items:center;gap:12px;box-sizing:border-box;min-width:260px;max-width:min(380px,calc(100vw - 32px));padding:13px 12px 16px 14px;background:#fff;color:#2b2b2b;border-radius:12px;border-left:4px solid var(--rg-gold);box-shadow:0 14px 34px rgba(0,0,0,.2);overflow:hidden;font-family:inherit;font-size:14px;line-height:1.3;opacity:0;visibility:hidden;transform:translateX(28px);transition:opacity .3s ease,transform .3s ease,visibility .3s}
+#rt.on{opacity:1;visibility:visible;transform:none}
+#rt .rt-i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#1f9d55;color:#fff}
+#rt.inf .rt-i{background:var(--rg-a)}
+#rt .rt-b{flex:1;display:flex;flex-direction:column;gap:2px}
+#rt .rt-b b{font-weight:700}
+#rt .rt-b a{color:var(--rg-a);font-weight:600;font-size:13px;text-decoration:underline}
+#rt .rt-x{flex:none;background:none;border:0;font-size:22px;line-height:1;color:#777;cursor:pointer;padding:2px 4px}
+#rt .rt-p{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--rg-gold);transform-origin:left;transform:scaleX(0)}
+#rt.on .rt-p{animation:rtp 3.5s linear forwards}
+@keyframes rtp{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(max-width:600px){#rt{top:calc(env(safe-area-inset-top,0px) + 64px);left:12px;right:12px;max-width:none;min-width:0;transform:translateY(-24px)}#rt.on{transform:none}}
+/* YEAR-END SALE popup */
+#ye{position:fixed;inset:0;z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,6,10,.6);opacity:0;transition:opacity .3s ease}
+#ye[hidden]{display:none}
+#ye.on{opacity:1}
+#ye .ye-c{position:relative;box-sizing:border-box;width:100%;max-width:440px;padding:44px 28px 34px;text-align:center;color:var(--rg-cream);background:radial-gradient(circle at 50% 0,rgba(201,162,74,.28),transparent 60%),linear-gradient(160deg,var(--rg-a),var(--rg-b));border:1.5px solid var(--rg-gold);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 0 0 6px rgba(201,162,74,.12);transform:translateY(28px) scale(.94);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+#ye.on .ye-c{transform:none}
+#ye .ye-x{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:var(--rg-cream);font-size:24px;line-height:1;cursor:pointer}
+#ye .ye-x:hover,#ye .ye-x:focus-visible{background:rgba(255,255,255,.28)}
+#ye .ye-o{color:var(--rg-gold);font-size:1.4rem;letter-spacing:.5em;margin:0 0 6px}
+#ye .ye-k{margin:0 0 10px;font-size:.75rem;font-weight:600;letter-spacing:.25em;color:var(--rg-gold)}
+#ye h2{margin:0 0 12px;color:var(--rg-cream);font-size:clamp(1.9rem,8vw,2.6rem);font-weight:800;letter-spacing:.08em;line-height:1.1}
+#ye .ye-m{margin:0 auto 26px;max-width:320px;font-size:1.02rem;line-height:1.5;opacity:.95}
+#ye .ye-b{display:inline-block;padding:.9em 2.4em;border-radius:999px;background:linear-gradient(135deg,#e6c36a,var(--rg-gold));color:var(--rg-b);font-weight:800;letter-spacing:.14em;text-decoration:none;box-shadow:0 8px 20px rgba(0,0,0,.3);transition:transform .2s ease,box-shadow .2s ease}
+#ye .ye-b:hover,#ye .ye-b:focus-visible{transform:translateY(-2px);box-shadow:0 12px 26px rgba(0,0,0,.38)}
+@media(prefers-reduced-motion:reduce){#rt,#ye,#ye .ye-c{transition:none}#rt.on .rt-p{animation:none}}
+`;document.head.appendChild(st)})();
+
+/* ---- SOLD OUT: list the data-id of every sold-out saree here. "4" = Ilkal Cotton Zari lining (all 3 colours).
+   To mark another saree sold out later, add its data-id, e.g. ['4','6']. Works on the shop grid, product page and anywhere else the card/page uses data-product. ---- */
+const SOLD_OUT=['4','20'];
+$$('[data-product]').forEach(el=>{if(!SOLD_OUT.includes(String(el.dataset.id)))return;
+ el.setAttribute('data-sold','');
+ const box=$('.im',el)||$('#mi',el)||$('#mi');
+ if(box&&!$('.so',box)){if(getComputedStyle(box).position==='static')box.style.position='relative';
+  const o=document.createElement('div');o.className='so';o.setAttribute('aria-label','Sold out');o.innerHTML='<span>Sold Out</span>';box.appendChild(o)}
+ $$('[data-add],[data-buy]',el).forEach(b=>{b.disabled=true;b.setAttribute('aria-disabled','true');b.textContent='Sold Out'});
+ if(el.classList.contains('card')){el.setAttribute('aria-disabled','true');   // whole card disabled: no link to the details page, no swatches, no keyboard focus
+  $$('a,button',el).forEach(x=>{x.tabIndex=-1;x.setAttribute('aria-disabled','true');if(x.tagName=='BUTTON')x.disabled=true})}});
+/* Safety net: sold-out sarees can never be added to the cart (runs before the existing click handler). */
+document.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('[data-product][data-sold]');
+ if(p&&(e.target.closest('[data-add],[data-buy],[data-s]')||(p.classList.contains('card')&&e.target.closest('a,button')))){e.preventDefault();e.stopImmediatePropagation()}},true);
+
+/* ---- YEAR-END SALE popup: shown once per browser session (not on cart / checkout pages) ---- */
+(function(){if($('#cartFull')||$('#coFull'))return;
+ const KEY='raga_year_end_seen';try{if(sessionStorage.getItem(KEY))return}catch(e){}
+ const d=document.createElement('div');d.id='ye';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','ye-t');
+ d.innerHTML='<div class="ye-c"><button type="button" class="ye-x" aria-label="Close">&times;</button><p class="ye-o" aria-hidden="true">✦ ✦ ✦</p><p class="ye-k">RAGA ILKAL SAREES</p><h2 id="ye-t">YEAR-END SALE</h2><p class="ye-m">Celebrate the Year-End with Exclusive Offers!</p><a class="ye-b" href="collections.html">SHOP NOW</a></div>';
+ document.body.appendChild(d);
+ let back=null;
+ const close=()=>{d.classList.remove('on');document.body.style.overflow=d._ov||'';document.removeEventListener('keydown',key);setTimeout(()=>{d.hidden=true},300);if(back&&back.focus)back.focus()};
+ const key=e=>{if(e.key==='Escape')close();else if(e.key==='Tab'){const f=$$('button,a',d),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}};
+ $('.ye-x',d).onclick=close;d.addEventListener('click',e=>{if(e.target===d)close()});
+ $('.ye-b',d).addEventListener('click',()=>{d._ov='';document.body.style.overflow='';try{sessionStorage.setItem(KEY,'1')}catch(x){}});   // SHOP NOW follows its link to the shop
+ setTimeout(()=>{back=document.activeElement;try{sessionStorage.setItem(KEY,'1')}catch(e){}
+  d._ov=document.body.style.overflow;document.body.style.overflow='hidden';d.hidden=false;void d.offsetWidth;d.classList.add('on');document.addEventListener('keydown',key);$('.ye-b',d).focus()},1200)})();

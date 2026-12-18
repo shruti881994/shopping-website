@@ -668,7 +668,11 @@ nav a:hover,nav a.on {
 }
 
 /* Tooltip */
-
+.blog-banner-left, .blog-content span {font-weight: bold;}
+.blog .banner h1{text-align: center;}
+.blog .banner p{text-align: center;padding-block: 20px;}
+.blog h2{margin-bottom: 10px;}
+.blogInnerpage h2{font-size: 22px;padding: 50px 0 20px;}
 .float-icon::before {
   content: attr(title);
   position: absolute;
@@ -1315,7 +1319,7 @@ nav.open {
 }
 .tx h1,.tx h2 {
   color:#fff;
-  font-size:clamp(2rem,6vw,4rem);
+  font-size:clamp(2rem,6vw,3rem);
   margin-bottom:0
 }
 .tx h2 {
@@ -1416,6 +1420,66 @@ nav.open {
 }
 
 }
+
+/* blog css */
+
+/* RAGA BLOG PAGE */
+
+.blog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.blog-card {
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #eee;
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.blog-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.08);
+}
+
+.blog-card img {
+  width: 100%;
+  height: 260px;
+  object-fit: cover;
+  display: block;
+}
+
+.blog-content {
+  padding: 24px;
+}
+
+.blog-content h3 {
+  margin: 12px 0;
+  line-height: 1.4;
+}
+
+.blog-content p {
+  line-height: 1.8;
+  color: #666;
+}
+
+.blog-content a {
+  display: inline-block;
+  margin-top: 12px;
+  color: #783448;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.blog-content a:hover {
+  text-decoration: underline;
+}
+
+
+ 
+
 @media(max-width:860px) {
   .sl .w {
   grid-template-columns:1fr
@@ -1463,7 +1527,20 @@ nav.open {
     grid-template-columns: 1fr 1fr;
   }
 }
+@media(max-width: 768px) {
+  .blog-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
 
+  .blog-card img {
+    height: 230px;
+  }
+
+  .blog-content {
+    padding: 18px;
+  }
+}
 @media (max-width: 600px) {
   .shipping-container {
     width: calc(100% - 30px);
